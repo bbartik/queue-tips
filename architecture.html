@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · queue-tips</title>
+<link rel="stylesheet" href="assets/css/qt.css">
+<style>
+  .md h1 { font-size: 40px; margin-bottom: 8px; } .md h2 { margin-top: 44px; font-size: 26px; } .md h3 { margin-top: 26px; }
+  .md pre { background: var(--surface-1); border: 1px solid var(--ring); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  .md pre code { background: none; padding: 0; }
+  .md table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0 18px; }
+  .md th, .md td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--ring); vertical-align: top; }
+  .md th { color: var(--ink-2); font-weight: 500; }
+  .md blockquote { margin: 0 0 20px; border-left: 3px solid var(--s-l2r); padding: 6px 16px; color: var(--ink-2); }
+  .md ul { padding-left: 22px; } .md li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./">queue<b>-</b>tips</a>
+  <nav><a href="./#agenda">Agenda</a><a href="scenarios/01-evpn-microburst/">Scenario 1</a><a class="on" href="architecture.html">Architecture</a><a href="sources.html">Sources</a><a href="https://github.com/bbartik/queue-tips">GitHub</a></nav>
+</header>
+<section class="slide narrow md" id="md"><p class="muted">Loading ARCHITECTURE.md…</p></section>
+<script type="module">
+  import { marked } from './assets/vendor/marked.esm.js';
+  const el = document.getElementById('md');
+  try {
+    const txt = await (await fetch('ARCHITECTURE.md')).text();
+    el.innerHTML = marked.parse(txt);
+  } catch (e) {
+    el.innerHTML = '<p>Could not render. <a href="ARCHITECTURE.md">Read ARCHITECTURE.md directly</a>.</p>';
+  }
+</script>
+</body>
+</html>

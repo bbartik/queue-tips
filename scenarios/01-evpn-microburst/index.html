@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenario 1 · The 100G Microburst · queue-tips</title>
+<meta name="description" content="Interactive: a 100G microburst across an EVPN-VXLAN leaf-spine fabric. Shallow shared buffer vs deep VOQ, ECN, PFC, DSCP/TC mapping, uniform vs pipe.">
+<link rel="stylesheet" href="../../assets/css/qt.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='4' width='6' height='24' rx='2' fill='%23303030'/><rect x='6' y='14' width='6' height='14' rx='2' fill='%2300a888'/><rect x='18' y='4' width='6' height='24' rx='2' fill='%23303030'/><rect x='18' y='20' width='6' height='8' rx='2' fill='%23338ced'/></svg>">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../../">queue<b>-</b>tips</a>
+  <nav>
+    <a href="../../#agenda">Agenda</a>
+    <a class="on" href="#lab">Scenario 1</a>
+    <a href="#model">Model</a>
+    <a href="#platforms">Platforms</a>
+    <a href="../../architecture.html">Architecture</a>
+    <a href="../../sources.html">Sources</a>
+  </nav>
+</header>
+
+<section class="slide title-slide">
+  <div class="kicker"><span class="num">01</span> Scenario · EVPN-VXLAN leaf-spine</div>
+  <h1>The <em>100G</em> microburst</h1>
+  <p class="sub">Sixteen hosts on one leaf answer the same request at the same instant. Their data has to cross the fabric and squeeze out of one 100G port on another leaf. What happens next depends on silicon, thresholds, and one DSCP bit you probably forgot about.</p>
+  <div class="byline"><span>shallow shared vs deep VOQ</span><span>ECN · PFC</span><span>DSCP → TC across VXLAN</span><span>uniform vs pipe</span></div>
+</section>
+
+<section class="slide narrow">
+  <div class="kicker"><span class="num">02</span> The setup</div>
+  <h2>Many-to-one, for a few hundred microseconds</h2>
+  <p class="lede">Incast is the defining traffic pattern of storage, scatter-gather search and AI collectives. N senders converge on one receiver, the egress port is oversubscribed N:1, and the switch has to <i>store</i> what it can't <i>send</i>, or drop it, or tell someone to stop.</p>
+  <div class="cols" style="margin-top:22px">
+    <div class="card"><h3>Watch the gauges</h3><p class="muted">Each egress queue has a gauge on the topology and a line on the queue chart. The dashed line is the admission limit: the depth at which the switch starts dropping.</p></div>
+    <div class="card"><h3>Watch the clock</h3><p class="muted">Everything is in µs. A burst that drops thousands of packets is usually over before a 1-second counter ticks once. That's why we look at LANZ, not <code>show interface</code>.</p></div>
+    <div class="card"><h3>Play the acts</h3><p class="muted">The seven presets are the talk. <a href="#" data-act="a1">Start with Act 1</a>, change one thing at a time, and read the takeaways under the charts.</p></div>
+  </div>
+</section>
+
+<section class="lab" id="lab">
+  <div class="lab-grid">
+    <!-- ======================= controls ======================= -->
+    <aside class="panel controls" aria-label="Scenario controls">
+      <details open><summary>Acts</summary><div class="ctl-body"><div class="presets" id="acts"></div></div></details>
+
+      <details open><summary>Traffic</summary><div class="ctl-body">
+        <div class="ctl"><label>Fan-in (senders on leaf1) <output data-for="senders"></output></label><input type="range" min="1" max="64" step="1" data-k="senders"></div>
+        <div class="ctl"><label>Burst per sender <output data-for="burstKB"></output></label><input type="range" min="0" max="100" step="1" data-k="burstKB"><small>Log scale, 16 KB – 16 MB. Total = fan-in × burst.</small></div>
+        <div class="ctl"><label>Start jitter <output data-for="jitterUs"></output></label><input type="range" min="0" max="100" step="1" data-k="jitterUs"><small>Senders start spread across this window. 0 = perfectly synchronized.</small></div>
+        <div class="row2">
+          <div class="ctl"><span class="lbl">Host links</span><select data-k="hostGbps" data-num><option>25</option><option>50</option><option>100</option><option>200</option><option>400</option></select></div>
+          <div class="ctl"><span class="lbl">Receiver link</span><select data-k="rxGbps" data-num><option>25</option><option>50</option><option>100</option><option>200</option><option>400</option></select></div>
+        </div>
+        <label class="toggle">Victim flow V → R2 <input type="checkbox" data-k="victim"></label>
+        <div id="ctl-victim" style="display:grid;gap:10px">
+          <div class="ctl"><label>Victim rate <output data-for="victimGbps"></output></label><input type="range" min="1" max="50" step="1" data-k="victimGbps"></div>
+          <label class="toggle">Victim in the burst's class <input type="checkbox" data-k="victimSameClass"></label>
+          <small class="muted" style="margin-top:-6px">An innocent flow from leaf1 to an idle host on leaf2. Same path, different destination port.</small>
+        </div>
+      </div></details>
+
+      <details open><summary>Fabric</summary><div class="ctl-body">
+        <div class="ctl"><label>Spines (uplinks per leaf) <output data-for="uplinks"></output></label><input type="range" min="1" max="8" step="1" data-k="uplinks"></div>
+        <div class="row2">
+          <div class="ctl"><span class="lbl">Uplink speed</span><select data-k="uplinkGbps" data-num><option>100</option><option>400</option><option>800</option></select></div>
+          <div class="ctl"><span class="lbl">MTU</span><select data-k="mtu" data-num><option value="1500">1500</option><option value="4200">4200</option><option value="9214">9214</option></select></div>
+        </div>
+        <div class="ctl"><label>Fiber per link <output data-for="cableM"></output></label><input type="range" min="1" max="300" step="1" data-k="cableM"></div>
+        <small class="muted">Base RTT: <b id="rtt" class="mono"></b> (switch latency + fiber + serialization). VXLAN adds 50 B/packet on fabric links.</small>
+      </div></details>
+
+      <details open><summary>Buffers</summary><div class="ctl-body">
+        <div class="seg" id="arch"><button data-v="shared">Shallow shared</button><button data-v="voq">Deep VOQ</button></div>
+        <div class="ctl"><span class="lbl">Leaf platform</span><select data-k="leafPlatform"></select></div>
+        <div class="ctl"><span class="lbl">Spine platform</span><select data-k="spinePlatform"></select></div>
+        <div id="platwarn" style="display:grid;gap:6px"></div>
+        <div id="ctl-dt" style="display:grid;gap:11px">
+          <div class="ctl"><label>DT alpha (α) <output data-for="alpha"></output></label><input type="range" min="0" max="7" step="1" data-k="alpha"><small>Hot queue limit = α × free buffer. Settles at α/(1+α) of free. Teaching default 1; EOS defaults vary by profile.</small></div>
+          <div class="ctl"><label>Background occupancy <output data-for="bgPct"></output></label><input type="range" min="0" max="90" step="5" data-k="bgPct"><small>Buffer already held by other ports' traffic.</small></div>
+          <div class="ctl" id="ctl-reach"><label>Pool reachable by one port <output data-for="reachPct"></output></label><input type="range" min="10" max="100" step="5" data-k="reachPct"><small>Tomahawk-class chips slice the buffer per pipe/ITM.</small></div>
+        </div>
+        <div id="ctl-voq" class="ctl"><label>Per-VOQ limit <output data-for="voqLimitMB"></output></label><input type="range" min="1" max="1000" step="1" data-k="voqLimitMB"><small>500 MB default per the 7280R3 white paper (≈ 40 ms at 100G).</small></div>
+      </div></details>
+
+      <details><summary>ECN</summary><div class="ctl-body">
+        <label class="toggle">ECN marking on TC<span class="mono" id="ecn-tc"></span> queue <input type="checkbox" data-k="ecn"></label>
+        <div class="ctl"><label>Min threshold <output data-for="ecnMinKB"></output></label><input type="range" min="16" max="4096" step="16" data-k="ecnMinKB"></div>
+        <div class="ctl"><label>Max threshold <output data-for="ecnMaxKB"></output></label><input type="range" min="32" max="8192" step="16" data-k="ecnMaxKB"></div>
+        <div class="ctl"><label>Max mark probability <output data-for="ecnMaxProb"></output></label><input type="range" min="1" max="100" step="1" data-k="ecnMaxProb"></div>
+        <label class="toggle">Senders react (DCTCP-style) <input type="checkbox" data-k="senderReact"></label>
+        <small class="muted">Once per RTT: rate × (1 − F/2), F = fraction of CE-marked bytes delivered.</small>
+      </div></details>
+
+      <details><summary>PFC</summary><div class="ctl-body">
+        <label class="toggle">PFC no-drop on the selected priority <input type="checkbox" data-k="pfc"></label>
+        <div class="ctl"><span class="lbl">Lossless priority (also the ECN queue)</span><select data-k="losslessTc" data-num></select></div>
+        <div class="ctl"><label>XOFF per ingress port <output data-for="xoffKB"></output></label><input type="range" min="8" max="1024" step="8" data-k="xoffKB"><small>XON = XOFF / 2.</small></div>
+        <div class="ctl"><label>Headroom per port/priority <output data-for="headroomKB"></output></label><input type="range" min="0" max="512" step="4" data-k="headroomKB"><small id="hr-need"></small></div>
+      </div></details>
+
+      <details open><summary>QoS across VXLAN</summary><div class="ctl-body">
+        <div class="ctl"><span class="lbl">Host DSCP (inner)</span><select data-k="dscp" data-num></select></div>
+        <div class="ctl"><span class="lbl">Tunnel QoS model</span><div class="seg" data-k="tunnelMode"><button data-v="uniform">Uniform</button><button data-v="pipe">Pipe</button></div><small>Uniform: outer DSCP = inner, leaf2 classifies on outer. Pipe: VTEP sets the outer, leaf2 classifies on inner.</small></div>
+        <div class="ctl" id="ctl-pipe"><span class="lbl">Pipe: outer DSCP written by leaf1</span><select data-k="pipeOuterDscp" data-num></select></div>
+        <label class="toggle">ECN propagation (RFC 6040) <input type="checkbox" data-k="ecnPropagation"></label>
+        <div><span class="lbl muted" style="font-size:13px">TC at each hop</span><div class="tcpath" id="tcpath"></div></div>
+      </div></details>
+    </aside>
+
+    <!-- ======================= stage ======================= -->
+    <div>
+      <div class="panel stage">
+        <div class="stage-head">
+          <h3>topology · per-egress-queue gauges</h3>
+          <div class="legend">
+            <span><i class="swatch" style="background:#d9d9d9;border-radius:50%"></i>burst</span>
+            <span><i class="swatch" style="background:#9887ef;border-radius:50%"></i>victim</span>
+            <span><i class="swatch" style="background:#fbb315;border-radius:50%"></i>CE-marked</span>
+            <span><i class="swatch" style="background:#f18a59"></i>PAUSE</span>
+            <span><i class="swatch" style="border:1.5px solid #dc3c3d"></i>dropping</span>
+            <span style="color:#efefef">- - admission limit</span>
+          </div>
+        </div>
+        <svg id="topo" role="img" aria-label="Leaf-spine topology with live queue gauges"></svg>
+        <div class="playbar">
+          <button id="restart" title="Restart">⟲</button>
+          <button id="play" title="Play / pause (space)">▶</button>
+          <input type="range" id="scrub" min="0" max="100" value="0" aria-label="Simulation time">
+          <button class="speed" data-s="0.25">¼×</button><button class="speed on" data-s="1">1×</button><button class="speed" data-s="4">4×</button>
+          <span class="busy" id="busy"></span>
+          <span class="clock" id="clock">t = 0 µs</span>
+        </div>
+      </div>
+      <div class="counters" id="counters"></div>
+      <div id="issues"></div>
+
+      <div class="charts">
+        <div class="panel chart-card">
+          <header><h3>Queue depth per port</h3><span class="sub">bytes queued at each egress (VOQ: ingress) · click to seek</span></header>
+          <div class="legend" id="qlegend" style="margin-bottom:6px"></div>
+          <div class="chart-wrap" id="qchart"></div>
+        </div>
+        <div class="charts-2">
+          <div class="panel chart-card">
+            <header><h3>Throughput</h3><span class="sub">Gbps, inner frames</span></header>
+            <div class="legend" id="tlegend" style="margin-bottom:6px"></div>
+            <div class="chart-wrap" id="tchart"></div>
+          </div>
+          <div class="panel chart-card">
+            <header><h3>Events</h3><span class="sub">pauses, drops, CE marks, sender backoff</span></header>
+            <div class="chart-wrap" id="lanes"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <div class="panel eos">
+          <header>
+            <button class="tab" data-tab="leaf2">leaf2</button>
+            <button class="tab" data-tab="spine1">spine1</button>
+            <button class="tab" data-tab="leaf1">leaf1</button>
+            <button class="tab" data-tab="config">running-config</button>
+          </header>
+          <div class="eos-body" id="eos-body"></div>
+        </div>
+        <div class="panel takeaways">
+          <h3>What just happened</h3>
+          <ol id="tk"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide narrow" id="model">
+  <div class="kicker"><span class="num">03</span> The model</div>
+  <h2>Every number on this page, derived</h2>
+  <p>This is a <b>fluid</b> model: traffic is a continuous stream of bytes, stepped every 10–250 ns. It is deliberately simple enough to check on a whiteboard. Each egress queue integrates:</p>
+  <div class="eq">dq/dt = arrivals(t) − service(t) − drops(t)
+
+fill slope   = Σ ingress rate − egress rate        (16 × 100G into 4 × 100G → 1.2 Tb/s of growth)
+drain slope  = egress rate                         (100G ≈ 12.5 KB/µs)
+queue delay  = depth / egress rate                 (10 MB at 100G ≈ 840 µs)</div>
+  <h3>Admission: who gets dropped</h3>
+  <div class="eq">shallow shared (DT):  admit while  depth &lt; α · (pool − background − used)
+                      one hot queue settles at  α/(1+α) · free
+deep VOQ:            admit while  depth &lt; min(per-VOQ limit, free HBM)
+lossless (PFC):      no egress drop; per ingress port/priority:
+                      depth &gt; XOFF → send PAUSE upstream,  depth &lt; XON → resume
+                      bytes beyond XOFF + headroom → headroom-overflow drop</div>
+  <h3>ECN and the tunnel</h3>
+  <div class="eq">mark probability p(d) = 0                          d ≤ min
+                       maxProb · (d − min)/(max − min)  min &lt; d &lt; max
+                       1                          d ≥ max
+underlay hops mark the OUTER header: needs ECT copied on encap (RFC 6040)
+leaf2 decap copies CE inward only with propagation on, otherwise the mark is lost
+sender reaction (once per base RTT):  rate ← rate · (1 − F/2)</div>
+  <h3>DSCP → TC across VXLAN</h3>
+  <div class="eq">EOS default map: TC = DSCP &gt;&gt; 3        (DSCP 26 → TC3, DSCP 0 → TC0)
+uniform:  outer = inner;  leaf2 TC from outer       (vxlan qos dscp propagation encapsulation
+                                                    + vxlan qos dscp to traffic-class decapsulation)
+pipe:     outer = VTEP choice;  leaf2 TC from inner
+a hop is lossless/ECN-enabled for the burst only if ITS TC is the configured one</div>
+  <h3>What the model leaves out (on purpose)</h3>
+  <table class="t">
+    <tr><th>Simplification</th><th>Why it's OK here / when it isn't</th></tr>
+    <tr><td>Perfect ECMP across spines</td><td>Incast converges on one egress port regardless of hashing. Hash collisions get their own scenario.</td></tr>
+    <tr><td>No per-cell buffer accounting</td><td>Trident3 allocates 256 B cells, so small packets waste buffer. With 9 KB jumbo frames the error is under 3%.</td></tr>
+    <tr><td>FIFO mixing within a TC is proportional</td><td>Exact for fluid; real FIFOs interleave per packet. Average shares match.</td></tr>
+    <tr><td>Data has no propagation delay</td><td>Fiber delay (5 ns/m) only matters for RTT and PFC reaction, and both include it.</td></tr>
+    <tr><td>PFC processing = 1 µs</td><td>Teaching assumption. Real response depends on the MAC and the frame in flight, and the model adds that frame.</td></tr>
+    <tr><td>No retransmissions</td><td>Drops are counted, not replayed. Recovery cost is protocol-specific (TCP RTO ≫ RTT).</td></tr>
+  </table>
+</section>
+
+<section class="slide narrow" id="platforms">
+  <div class="kicker"><span class="num">04</span> Platforms</div>
+  <h2>Buffer figures, from the datasheets</h2>
+  <table class="t" id="plat-table"></table>
+  <p class="muted" style="margin-top:14px">Full citation list on the <a href="../../sources.html">sources page</a>. Anything not from a datasheet is labeled as an assumption in the controls.</p>
+</section>
+
+<footer class="foot">queue-tips · Scenario 1 · a teaching model, not a switch emulator. Arista and EOS are trademarks of Arista Networks; this site is independent.</footer>
+
+<script type="module">
+  import { init } from '../../assets/js/scenarios/s01.js';
+  import { PLATFORMS, SOURCES } from '../../assets/js/engine/platforms.js';
+  import { fmtBytes } from '../../assets/js/ui/charts.js';
+  init();
+  const rows = Object.values(PLATFORMS).map((p) => `<tr><td><b>${p.label}</b><br><span class="muted">${p.silicon}</span></td><td>${p.arch === 'voq' ? 'Deep VOQ' : 'Shared'}</td><td class="num">${fmtBytes(p.bufferBytes)}${p.ocbBytes ? `<br><span class="muted">+ ${fmtBytes(p.ocbBytes)} on-chip</span>` : ''}</td><td class="num">${p.latencyNs >= 1000 ? (p.latencyNs / 1000) + ' µs' : p.latencyNs + ' ns'}</td><td>${p.src.map((s) => `<a href="${SOURCES[s].url}" target="_blank" rel="noopener">${SOURCES[s].title.replace('Arista ', '')}</a>`).join('<br>')}</td></tr>`).join('');
+  document.getElementById('plat-table').innerHTML = `<tr><th>Platform</th><th>Arch</th><th>Buffer</th><th>Latency</th><th>Source</th></tr>${rows}`;
+</script>
+</body>
+</html>

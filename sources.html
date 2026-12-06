@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sources · queue-tips</title>
+<link rel="stylesheet" href="assets/css/qt.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./">queue<b>-</b>tips</a>
+  <nav><a href="./#agenda">Agenda</a><a href="scenarios/01-evpn-microburst/">Scenario 1</a><a href="architecture.html">Architecture</a><a class="on" href="sources.html">Sources</a><a href="https://github.com/bbartik/queue-tips">GitHub</a></nav>
+</header>
+<section class="slide narrow">
+  <div class="kicker"><span class="num">§</span> Sources</div>
+  <h2>Where every number comes from</h2>
+  <p class="muted">Generated from <code>assets/js/engine/platforms.js</code>, the same file the simulator reads. If a figure changes there, it changes here.</p>
+  <table class="t" id="src"></table>
+  <h3 style="margin-top:36px">Assumptions (not from a datasheet)</h3>
+  <table class="t">
+    <tr><th>Assumption</th><th>Value</th><th>Where it matters</th></tr>
+    <tr><td>DT alpha default</td><td class="num">α = 1</td><td>Shallow-buffer drop point. EOS defaults vary by platform and profile, so set it to match your box.</td></tr>
+    <tr><td>PFC processing time</td><td class="num">1 µs</td><td>PAUSE reaction delay and recommended headroom.</td></tr>
+    <tr><td>Fiber delay</td><td class="num">5 ns/m</td><td>RTT and PFC reaction.</td></tr>
+    <tr><td>EOS default DSCP→TC map</td><td class="num">TC = DSCP &gt;&gt; 3</td><td>Classification at each hop.</td></tr>
+    <tr><td>XON hysteresis</td><td class="num">XON = XOFF / 2</td><td>How long pauses last.</td></tr>
+    <tr><td>Sender ECN reaction</td><td class="num">rate × (1 − F/2) per RTT</td><td>DCTCP-like simplification (gain g = 1).</td></tr>
+    <tr><td>Tomahawk4 pool reachable by one port</td><td class="num">user-set</td><td>TH-class buffer slicing; TH4's exact split isn't in the cited sources.</td></tr>
+  </table>
+</section>
+<script type="module">
+  import { SOURCES } from './assets/js/engine/platforms.js';
+  document.getElementById('src').innerHTML = '<tr><th>Source</th><th>What we use from it</th></tr>' +
+    Object.values(SOURCES).map((s) => `<tr><td><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a></td><td>${s.claim}</td></tr>`).join('');
+</script>
+</body>
+</html>

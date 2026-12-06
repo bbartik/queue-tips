@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>queue-tips · buffers & flow behavior in data center fabrics</title>
+<meta name="description" content="An interactive, talk-style guide to buffers, queues, ECN and PFC in data center fabrics. Every scenario is a slide you can play with.">
+<link rel="stylesheet" href="assets/css/qt.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='4' width='6' height='24' rx='2' fill='%23303030'/><rect x='6' y='14' width='6' height='14' rx='2' fill='%2300a888'/><rect x='18' y='4' width='6' height='24' rx='2' fill='%23303030'/><rect x='18' y='20' width='6' height='8' rx='2' fill='%23338ced'/></svg>">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./">queue<b>-</b>tips</a>
+  <nav>
+    <a href="#agenda">Agenda</a>
+    <a href="scenarios/01-evpn-microburst/">Scenario 1</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="sources.html">Sources</a>
+    <a href="https://github.com/bbartik/queue-tips">GitHub</a>
+  </nav>
+</header>
+
+<section class="slide title-slide">
+  <div class="kicker"><span class="num">00</span> a talk you can poke at</div>
+  <h1>Queue <em>tips</em>:<br>buffers &amp; flow behavior<br>in DC fabrics</h1>
+  <p class="sub">Microbursts, shared vs deep buffers, ECN, PFC, and the QoS bits that go missing inside a VXLAN tunnel. Every claim is a simulation you can rerun, every number is in microseconds, every buffer size comes from a datasheet.</p>
+  <div class="byline"><span>NANOG-style · interactive</span><span>static site · no backend</span><span>teaching model, not an emulator</span></div>
+</section>
+
+<section class="slide narrow">
+  <div class="kicker"><span class="num">01</span> Why this talk</div>
+  <h2>"The link was at 12%." And it was dropping.</h2>
+  <p class="lede">Interface counters average over seconds. Queues fill and drain in microseconds. Most "mystery drops" in a fabric are bursts shorter than one polling interval, landing on a buffer whose real size is a fraction of the datasheet number, shaped by thresholds nobody tuned.</p>
+  <div class="cols" style="margin-top:22px">
+    <div class="card"><h3>See the queue</h3><p class="muted">Animated topology with a live gauge on every egress queue, plus the admission limit that decides when packets die.</p></div>
+    <div class="card"><h3>Turn the knobs</h3><p class="muted">Buffer architecture, α, ECN thresholds, PFC headroom, DSCP→TC, uniform vs pipe. Change one thing and rerun.</p></div>
+    <div class="card"><h3>Read the box</h3><p class="muted">The EOS config and show output you'd see for that run: LANZ, PFC counters, discards. Each block says whether its syntax is verified or its output is illustrative.</p></div>
+  </div>
+</section>
+
+<section class="slide narrow" id="agenda">
+  <div class="kicker"><span class="num">02</span> Agenda</div>
+  <h2>Scenarios</h2>
+  <div class="scen-list">
+    <a class="scen live" href="scenarios/01-evpn-microburst/"><span class="n">01</span><div><b>The 100G microburst across EVPN-VXLAN</b><p>16:1 incast from leaf1 to one port on leaf2. Shallow shared vs deep VOQ, ECN, PFC and a victim flow, DSCP→TC through the tunnel.</p></div><span class="pill verified">live</span></a>
+    <div class="scen"><span class="n">02</span><div><b>Speed mismatch: 400G in, 100G out</b><p>Serialization, burst stretching, cut-through vs store-and-forward.</p></div><span class="pill">planned</span></div>
+    <div class="scen"><span class="n">03</span><div><b>Incast at scale</b><p>Fan-in sweeps for AI all-to-all and storage. Buffer per port vs fan-in.</p></div><span class="pill">planned</span></div>
+    <div class="scen"><span class="n">04</span><div><b>ECMP collisions &amp; elephants</b><p>Per-flow hashing, hot spine queues, flowlet / DLB.</p></div><span class="pill">planned</span></div>
+    <div class="scen"><span class="n">05</span><div><b>PFC storms &amp; the watchdog</b><p>Stuck queues, deadlock, watchdog drop vs forward recovery.</p></div><span class="pill">planned</span></div>
+    <div class="scen"><span class="n">06</span><div><b>One noisy class</b><p>DWRR, strict priority, starvation across TCs.</p></div><span class="pill">planned</span></div>
+    <div class="scen"><span class="n">07</span><div><b>Deep buffers and latency budgets</b><p>When 40 ms of buffer is the problem, not the solution.</p></div><span class="pill">planned</span></div>
+  </div>
+</section>
+
+<section class="slide narrow">
+  <div class="kicker"><span class="num">03</span> Ground rules</div>
+  <h2>How to trust what you see</h2>
+  <div class="cols">
+    <div class="card"><h3>Transparent model</h3><p class="muted">A fluid model: <code>dq/dt = in − out − drops</code>, stepped every few tens of ns. The equations are on every scenario page.</p></div>
+    <div class="card"><h3>Sourced figures</h3><p class="muted">Buffer sizes and latencies come from Arista datasheets and architecture papers, linked from every table. <a href="sources.html">All sources →</a></p></div>
+    <div class="card"><h3>Labeled assumptions</h3><p class="muted">Where we had to pick a number (DT α, PFC processing time), the control says so.</p></div>
+  </div>
+</section>
+
+<footer class="foot">queue-tips · <a href="architecture.html">architecture plan</a> · <a href="https://github.com/bbartik/queue-tips">source on GitHub</a> · Arista and EOS are trademarks of Arista Networks; this site is independent.</footer>
+</body>
+</html>
